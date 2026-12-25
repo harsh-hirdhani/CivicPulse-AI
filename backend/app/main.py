@@ -1,5 +1,6 @@
 
 import logging
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -43,9 +44,18 @@ app = FastAPI(
 
 
 # FRONTEND COMMUNICATION SETTINGS
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "https://civic-pulse-ai-sooty.vercel.app"
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        FRONTEND_URL
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
