@@ -1,9 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+interface CityStats {
+  total: number;
+  resolved: number;
+  active: number;
+}
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const [stats, setStats] = useState<CityStats>({
+    total: 0,
+    resolved: 0,
+    active: 0,
+  });
+
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState(false);
+
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+    console.log("CivicPulse homepage mounted.");
+    console.log("Homepage API URL:", apiUrl);
+
+    if (!apiUrl) {
+      console.error("NEXT_PUBLIC_API_URL is missing.");
+      setStatsError(true);
+      setStatsLoading(false);
+      return;
+    }
+
+    const fetchStats = async () => {
+      try {
+        const endpoint = `${apiUrl.replace(/\/$/, "")}/api/v1/public/stats`;
+
+        console.log("Fetching homepage statistics:", endpoint);
+
+        const response = await fetch(endpoint);
+
+        console.log("Statistics HTTP status:", response.status);
+
+        if (!response.ok) {
+          throw new Error(`Statistics API returned ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        console.log("Homepage statistics response:", data);
+
+        if (
+          !data.success ||
+          typeof data.stats?.total !== "number" ||
+          typeof data.stats?.resolved !== "number" ||
+          typeof data.stats?.active !== "number"
+        ) {
+          throw new Error("Invalid statistics response.");
+        }
+
+        setStats({
+          total: data.stats.total,
+          resolved: data.stats.resolved,
+          active: data.stats.active,
+        });
+
+        setStatsError(false);
+      } catch (error) {
+        console.error("Failed to load homepage statistics:", error);
+        setStatsError(true);
+      } finally {
+        setStatsLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
+
+  const statValue = (value: number) => {
+    if (statsLoading) return "...";
+    if (statsError) return "--";
+    return value.toLocaleString("en-IN");
+  };
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -120,19 +199,46 @@ export default function Home() {
                   </span>
                 </div>
 
-                <div className="mt-8 grid grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-blue-50 p-5">
+                {/* LIVE CITY STATISTICS */}
+                <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+                  <div className="rounded-xl bg-blue-50 p-4">
                     <p className="text-sm text-slate-500">Issue Reports</p>
-                    <p className="mt-2 text-3xl font-extrabold text-blue-700">--</p>
-                    <p className="mt-1 text-xs text-slate-500">Live platform data</p>
+                    <p className="mt-2 text-3xl font-extrabold text-blue-700">
+                      {statValue(stats.total)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Total reports
+                    </p>
                   </div>
 
-                  <div className="rounded-xl bg-teal-50 p-5">
+                  <div className="rounded-xl bg-teal-50 p-4">
                     <p className="text-sm text-slate-500">Resolved Issues</p>
-                    <p className="mt-2 text-3xl font-extrabold text-teal-700">--</p>
-                    <p className="mt-1 text-xs text-slate-500">Live platform data</p>
+                    <p className="mt-2 text-3xl font-extrabold text-teal-700">
+                      {statValue(stats.resolved)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Successfully resolved
+                    </p>
                   </div>
+
+                  <div className="rounded-xl bg-amber-50 p-4">
+                    <p className="text-sm text-slate-500">Active Reports</p>
+                    <p className="mt-2 text-3xl font-extrabold text-amber-700">
+                      {statValue(stats.active)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Awaiting resolution
+                    </p>
+                  </div>
+
                 </div>
+
+                {statsError && (
+                  <p className="mt-3 text-xs text-red-600">
+                    Unable to load live statistics. Please try again later.
+                  </p>
+                )}
 
                 <div className="mt-5 rounded-xl border border-slate-200 p-5">
                   <h4 className="font-bold">Smart Issue Monitoring</h4>

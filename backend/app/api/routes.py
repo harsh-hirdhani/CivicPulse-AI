@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Depends, status
 from supabase import Client
+from app.core.supabase import supabase
 from pydantic import BaseModel, Field
 
 from app.schemas.issue import IssueCreate
@@ -60,7 +61,40 @@ async def get_api_status():
         "backend": "FastAPI",
         "project": "CivicPulse AI"
     }
+# PUBLIC HOMEPAGE STATISTICS
+@router.get("/public/stats")
+async def get_public_issue_stats():
+    try:
+        response = supabase.rpc(
+            "get_public_issue_stats"
+        ).execute()
 
+        stats = response.data
+
+        if not isinstance(stats, dict):
+            raise HTTPException(
+                status_code=503,
+                detail="Statistics unavailable."
+            )
+
+        return {
+            "success": True,
+            "stats": {
+                "total": int(stats["total"]),
+                "resolved": int(stats["resolved"]),
+                "active": int(stats["active"])
+            }
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("Public statistics error:", repr(error))
+        raise HTTPException(
+            status_code=503,
+            detail="Public statistics are temporarily unavailable."
+        ) from error
 
 # AI COMPLAINT CLASSIFICATION
 @router.post("/ai/classify")
